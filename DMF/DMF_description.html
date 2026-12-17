@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Description Error Modal</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+            /* 自定義滾動條樣式，套用於 textarea 與滾動區塊 */
+            .custom-scrollbar::-webkit-scrollbar,
+            textarea::-webkit-scrollbar {
+                width: 8px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-track,
+            textarea::-webkit-scrollbar-track {
+                background: #f1f1f1;
+                border-radius: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb,
+            textarea::-webkit-scrollbar-thumb {
+                background: #c1c1c1;
+                border-radius: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+            textarea::-webkit-scrollbar-thumb:hover {
+                background: #a8a8a8;
+            }
+        </style>
+    </head>
+    <body
+        class="bg-gray-200 h-screen w-screen flex items-center justify-center m-0 font-sans"
+    >
+        <div
+            class="bg-white border-2 border-black rounded shadow-[4px_4px_10px_rgba(0,0,0,0.1)] w-[550px] p-6 flex flex-col gap-4"
+        >
+            <div>
+                <h2 class="text-red-600 font-bold text-xl mb-3">
+                    Invalid Description
+                </h2>
+
+                <!-- 加上 max-h-40 (增加最大高度) 與 overflow-y-auto 產生滾動條，並給予 id 以利 JS 寫入 -->
+                <div
+                    id="error-message-container"
+                    class="max-h-40 overflow-y-auto custom-scrollbar pr-2 text-sm text-gray-800 leading-relaxed"
+                >
+                    <!-- 內容將由 JavaScript 動態解析 Markdown 後注入 -->
+                </div>
+                <div class="mt-2">
+                    <h3 class="text-m font-bold text-gray-800 mb-2">
+                        Suggested Fixes
+                    </h3>
+                    <p class="text-xs text-gray-500 mb-3">
+                        Choose one of the following options to revise your
+                        description:
+                    </p>
+
+                    <div class="flex flex-col gap-2">
+                        <label
+                            class="flex items-start gap-3 p-3 border rounded cursor-pointer hover:bg-blue-50 transition-colors has-[:checked]:bg-blue-50 has-[:checked]:border-blue-600"
+                        >
+                            <input
+                                type="radio"
+                                name="fix-option"
+                                value="Fetch tomorrow's precipitation probability and temperature forecast, then use text-to-speech to read the forecast aloud through the MAX98357A I2S speaker.  "
+                                class="mt-1 accent-blue-600"
+                            />
+                            <span class="text-sm text-gray-700">
+                                <!-- <strong class="font-bold text-black"
+                                    >Option 1:</strong
+                                > -->
+                                Fetch tomorrow's precipitation probability and
+                                temperature forecast, then use text-to-speech to
+                                read the forecast aloud through the MAX98357A
+                                I2S speaker.
+                            </span>
+                        </label>
+
+                        <label
+                            class="flex items-start gap-3 p-3 border rounded cursor-pointer hover:bg-blue-50 transition-colors has-[:checked]:bg-blue-50 has-[:checked]:border-blue-600"
+                        >
+                            <input
+                                type="radio"
+                                name="fix-option"
+                                value="When `data[0]` is 1, play a short tone on the MAX98357A I2S speaker if tomorrow’s chance of rain exceeds 50%; otherwise play a different tone."
+                                class="mt-1 accent-blue-600"
+                            />
+                            <span class="text-sm text-gray-700">
+                                <!-- <strong class="font-bold text-black"
+                                    >Option 2:</strong
+                                > -->
+                                When `data[0]` is 1, play a short tone on the
+                                MAX98357A I2S speaker if tomorrow’s chance of
+                                rain exceeds 50%; otherwise play a different
+                                tone.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-2 mb-4">
+                <!-- 加入相對定位容器 -->
+                <div class="relative w-full">
+                    <!-- 加上 id, pb-7, custom-scrollbar 以及 data-max-words -->
+                    <textarea
+                        id="retry-description"
+                        class="w-full h-20 p-3 pb-7 border border-gray-400 rounded bg-gray-50 text-sm placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-y custom-scrollbar"
+                        placeholder="Please revise a suitable description for this device..."
+                        data-max-words="100"
+                    ></textarea>
+                    <!-- 字數計數器 -->
+                    <span
+                        id="char-count-display"
+                        class="absolute bottom-2 right-2 text-xs text-gray-400 font-mono"
+                        >0/100</span
+                    >
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 mt-auto">
+                <button
+                    class="px-5 py-1.5 border border-gray-400 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded text-sm transition-colors cursor-pointer"
+                >
+                    Save
+                </button>
+                <button
+                    class="px-5 py-1.5 border border-gray-400 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded text-sm transition-colors cursor-pointer"
+                >
+                    Cancel
+                </button>
+            </div>
+        </div>
+
+        <script>
+            /**
+             * 自定義的輕量級 Markdown 解析器
+             * 支援：換行 (\n)、超連結 [text](url)、以及星號標註粗體 *text*
+             */
+            function parseMarkdownLite(text) {
+                let parsed = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+                parsed = parsed.replace(
+                    /\[([^\]]+)\]\(([^)]+)\)/g,
+                    '<a href="$2" target="_blank" class="text-blue-600 hover:text-blue-800 underline font-medium">$1</a>',
+                );
+
+                parsed = parsed.replace(
+                    /\*\*([^*]+)\*\*/g,
+                    '<strong class="font-bold text-black">$1</strong>',
+                );
+                parsed = parsed.replace(
+                    /\*([^*]+)\*/g,
+                    '<strong class="font-bold text-black">$1</strong>',
+                );
+
+                parsed = parsed.replace(/\n/g, "<br>");
+
+                return parsed;
+            }
+
+            const markdownErrorMessage = `The described behavior only involves fetching weather forecast data and does not specify any audio playback or other action that requires the MAX98357A I2S amplifier on a Raspberry Pi 4.`;
+
+            const container = document.getElementById(
+                "error-message-container",
+            );
+            if (container) {
+                container.innerHTML = parseMarkdownLite(markdownErrorMessage);
+            }
+
+            // 監聽 textarea 的輸入事件，更新字數統計 (中文算1，英文單字算1)
+            const descriptionInput =
+                document.getElementById("retry-description");
+            const charCountDisplay =
+                document.getElementById("char-count-display");
+
+            if (descriptionInput && charCountDisplay) {
+                descriptionInput.addEventListener("input", function () {
+                    const text = this.value;
+                    // 正規表達式：匹配單個中文字，或連續的非空白、非中文字元
+                    const regex = /[\u4e00-\u9fa5]|[^\s\u4e00-\u9fa5]+/g;
+                    const matches = text.match(regex);
+
+                    const currentLength = matches ? matches.length : 0;
+                    const maxWords =
+                        this.getAttribute("data-max-words") || "100";
+
+                    charCountDisplay.textContent = `${currentLength}/${maxWords}`;
+
+                    if (currentLength > parseInt(maxWords, 10)) {
+                        charCountDisplay.classList.remove("text-gray-400");
+                        charCountDisplay.classList.add("text-red-500");
+                    } else {
+                        charCountDisplay.classList.add("text-gray-400");
+                        charCountDisplay.classList.remove("text-red-500");
+                    }
+                });
+            }
+
+            const fixOptions = document.querySelectorAll(
+                'input[name="fix-option"]',
+            );
+
+            fixOptions.forEach((option) => {
+                option.addEventListener("change", function () {
+                    descriptionInput.value = this.value;
+                    descriptionInput.dispatchEvent(
+                        new Event("input", {
+                            bubbles: true,
+                        }),
+                    );
+                });
+            });
+        </script>
+    </body>
+</html>

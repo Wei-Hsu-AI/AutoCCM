@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-TW">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>AutoCCM UI Refactor - Form</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+            /* 自定義滾動條樣式 */
+            .custom-scrollbar::-webkit-scrollbar,
+            textarea::-webkit-scrollbar {
+                width: 8px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-track,
+            textarea::-webkit-scrollbar-track {
+                background: #f1f1f1;
+                border-radius: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb,
+            textarea::-webkit-scrollbar-thumb {
+                background: #c1c1c1;
+                border-radius: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+            textarea::-webkit-scrollbar-thumb:hover {
+                background: #a8a8a8;
+            }
+        </style>
+    </head>
+    <body class="bg-gray-200 p-8 flex flex-col gap-10 items-center font-sans">
+        <!-- 介面一：Function Generation Form -->
+        <div
+            class="w-full max-w-4xl bg-gray-100 p-6 rounded border border-gray-300 shadow-sm"
+        >
+            <div class="flex items-start gap-4">
+                <div class="flex-1 flex flex-col gap-4">
+                    <!-- Parameter description (Rule-based Auto-filled) -->
+                    <div class="flex items-start gap-2">
+                        <div class="w-48 mt-2">
+                            <label
+                                class="block text-left text-base font-medium text-black"
+                            >
+                                Parameter description:
+                            </label>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span class="text-xs text-gray-500"
+                                    >Auto-filled from DF</span
+                                >
+                                <button
+                                    type="button"
+                                    id="reset-param-btn"
+                                    class="text-xs text-blue-600 hover:underline focus:outline-none"
+                                    title="Restore default parameter description"
+                                >
+                                    [Reset]
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative flex-1">
+                            <textarea
+                                id="param-desc"
+                                class="w-full p-2 pb-6 bg-gray-50 border border-gray-300 rounded focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400 min-h-[80px] text-sm text-gray-700 custom-scrollbar transition-colors"
+                                placeholder="Describe the data types and structures of the input parameters.
+e.g., a list of float numbers"
+                                data-max-words="50"
+                            ></textarea>
+                            <span
+                                id="param-char-count"
+                                class="absolute bottom-2 right-2 text-xs text-gray-400 font-mono"
+                                >0/50</span
+                            >
+                        </div>
+                    </div>
+                    <!-- Behavior description -->
+                    <div class="flex items-start gap-2">
+                        <label
+                            class="w-48 text-left mt-2 text-base font-medium text-black"
+                        >
+                            Behavior description:
+                        </label>
+                        <div class="relative flex-1">
+                            <textarea
+                                id="behavior-desc"
+                                class="w-full p-2 pb-6 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 min-h-[80px] text-sm custom-scrollbar"
+                                placeholder="Describe the core logic, operations, and return rules of the function."
+                                data-max-words="100"
+                            ></textarea>
+                            <span
+                                id="behavior-char-count"
+                                class="absolute bottom-2 right-2 text-xs text-gray-400 font-mono"
+                                >0/100</span
+                            >
+                        </div>
+                    </div>
+                </div>
+                <button
+                    class="px-5 py-1.5 mt-10 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 active:bg-gray-200"
+                >
+                    OK
+                </button>
+            </div>
+
+            <div class="flex items-start gap-4 mt-6">
+                <div class="flex-1 flex flex-col gap-4">
+                    <!-- Input -->
+                    <div class="flex items-center gap-2">
+                        <label
+                            class="w-48 text-left text-base font-medium text-black"
+                        >
+                            Input:
+                        </label>
+                        <input
+                            type="text"
+                            class="flex-1 p-1.5 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-sm"
+                            placeholder="[[1.0, 2.0, 3.0]], [[1.0, 2.0, 3.0, 4.0]]"
+                        />
+                    </div>
+                    <!-- Expected return -->
+                    <div class="flex items-center gap-2">
+                        <label
+                            class="w-48 text-left text-base font-medium text-black"
+                        >
+                            Expected return:
+                        </label>
+                        <input
+                            type="text"
+                            class="flex-1 p-1.5 border border-blue-400 rounded focus:outline-none focus:ring-1 focus:ring-blue-400 text-sm"
+                            placeholder="0.6666, 1.0"
+                        />
+                    </div>
+                </div>
+                <button
+                    class="px-5 py-1.5 mt-3 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 active:bg-gray-200"
+                >
+                    Run
+                </button>
+            </div>
+        </div>
+
+        <script>
+            // 綁定字數統計邏輯 (中文算1，英文單字算1)
+            function updateWordCount(textarea, counter) {
+                const text = textarea.value;
+                const regex = /[\u4e00-\u9fa5]|[^\s\u4e00-\u9fa5]+/g;
+                const matches = text.match(regex);
+
+                const currentLength = matches ? matches.length : 0;
+                const maxWords =
+                    textarea.getAttribute("data-max-words") || "100";
+
+                counter.textContent = `${currentLength}/${maxWords}`;
+
+                if (currentLength > parseInt(maxWords, 10)) {
+                    counter.classList.remove("text-gray-400");
+                    counter.classList.add("text-red-500");
+                } else {
+                    counter.classList.add("text-gray-400");
+                    counter.classList.remove("text-red-500");
+                }
+            }
+
+            function setupWordCounter(textareaId, counterId) {
+                const textarea = document.getElementById(textareaId);
+                const counter = document.getElementById(counterId);
+
+                if (textarea && counter) {
+                    textarea.addEventListener("input", function () {
+                        updateWordCount(this, counter);
+                    });
+                }
+            }
+
+            // 對應 DFM 表格結構 (DataType, Min, Max, Unit)
+            const dfParameters = [
+                { dataType: "float", min: "0.0", max: "1.0", unit: "none" },
+            ];
+
+            // 將單一參數物件轉為自然語言描述 (例如: "a float number in [0.0, 1.0]")
+            function formatSingleParam(p) {
+                const typeMap = {
+                    float: "a float number",
+                    int: "an integer",
+                    integer: "an integer",
+                    string: "a string",
+                    boolean: "a boolean",
+                    json: "a JSON object",
+                };
+
+                const typeStr =
+                    typeMap[p.dataType.toLowerCase()] ||
+                    `a ${p.dataType} value`;
+                const hasRange =
+                    p.min !== undefined &&
+                    p.max !== undefined &&
+                    p.min !== "" &&
+                    p.max !== "";
+                const rangeStr = hasRange ? ` in [${p.min}, ${p.max}]` : "";
+
+                return `${typeStr}${rangeStr}`;
+            }
+
+            // 根據參數陣列生成完整描述
+            function generateRuleBasedParamDesc(params) {
+                if (!params || params.length === 0) return "";
+                return params.map(formatSingleParam).join(", ");
+            }
+
+            // 初始化與綁定
+            setupWordCounter("param-desc", "param-char-count");
+            setupWordCounter("behavior-desc", "behavior-char-count");
+
+            const paramTextarea = document.getElementById("param-desc");
+            const paramCounter = document.getElementById("param-char-count");
+            const resetParamBtn = document.getElementById("reset-param-btn");
+
+            function applyDefaultParamDesc() {
+                paramTextarea.value = generateRuleBasedParamDesc(dfParameters);
+                updateWordCount(paramTextarea, paramCounter);
+            }
+
+            // 畫面載入時自動填入，並支援點擊 [Reset] 還原
+            applyDefaultParamDesc();
+            resetParamBtn.addEventListener("click", applyDefaultParamDesc);
+        </script>
+    </body>
+</html>

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-TW">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Device Management</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <div class="app-container">
+            <header class="navbar">
+                <div class="tabs">
+                    <button class="tab active">Device Feature</button>
+                    <button class="tab">Device Model</button>
+                </div>
+                <button class="logout-btn">Logout</button>
+            </header>
+
+            <main class="main-content">
+                <!-- 左側面板 -->
+                <section class="panel">
+                    <h2>Device Feature Window</h2>
+
+                    <div class="form-row">
+                        <label class="row-label">DF Name</label>
+                        <select
+                            id="df-name-select"
+                            class="select-input short-width"
+                        >
+                            <!-- 由 JS 動態產生 -->
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <label class="row-label">Number of parameters</label>
+                        <input
+                            type="number"
+                            id="paramCountInput"
+                            value="1"
+                            min="1"
+                            class="number-input short-width"
+                        />
+                    </div>
+
+                    <table class="params-table">
+                        <thead>
+                            <tr>
+                                <th>DataType</th>
+                                <th>Min</th>
+                                <th>Max</th>
+                                <th>Unit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paramsTbody">
+                            <!-- 動態產生 -->
+                        </tbody>
+                    </table>
+
+                    <!-- 加回的 Behavior Description 區塊 -->
+                    <div class="form-row description-row">
+                        <label class="description-label"
+                            >Behavior Description</label
+                        >
+                        <div class="textarea-wrapper">
+                            <textarea
+                                id="odf-description"
+                                class="text-input"
+                                placeholder="(Control the pan, tilt, and zoom functionalities of the camera.)"
+                                data-max-words="50"
+                            ></textarea>
+                            <span id="char-count-display" class="char-count"
+                                >0/50</span
+                            >
+                        </div>
+                    </div>
+
+                    <div class="lists-container">
+                        <div class="list-group">
+                            <label class="list-label"
+                                >Execution Environment</label
+                            >
+                            <select multiple class="listbox" id="env-select">
+                                <!-- 動態產生 -->
+                            </select>
+                        </div>
+
+                        <div class="list-group">
+                            <label class="list-label">Category</label>
+                            <select multiple class="listbox">
+                                <option value="Physical" selected>
+                                    1 &nbsp; Physical
+                                </option>
+                                <option value="Cyber">2 &nbsp; Cyber</option>
+                                <option value="Simulated">
+                                    3 &nbsp; Simulated
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="bottom-section">
+                        <div class="list-group instance-group">
+                            <label class="list-label label-with-info"
+                                >DF Instance</label
+                            >
+                            <select
+                                multiple
+                                class="listbox"
+                                id="df-instance-select"
+                            >
+                                <!-- 動態產生 -->
+                            </select>
+                        </div>
+
+                        <div class="side-actions">
+                            <div
+                                class="actions"
+                                style="justify-content: flex-end"
+                            >
+                                <button class="action-btn">Save</button>
+                                <button class="action-btn">Delete</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 右側面板 -->
+                <section class="panel">
+                    <h2>Device Model Window</h2>
+
+                    <div class="form-row">
+                        <label
+                            class="row-label"
+                            style="width: auto; margin-right: 15px"
+                            >DM Name</label
+                        >
+                        <select class="select-input short-width">
+                            <option value="DM1" selected>DM1</option>
+                        </select>
+                    </div>
+
+                    <div class="dm-box">
+                        <div class="dm-box-header">Input Device Features</div>
+                        <div class="dm-box-content" id="input-df-content">
+                            <!-- 動態產生 -->
+                        </div>
+                        <div class="dm-box-header mid">
+                            Output Device Features
+                        </div>
+                        <div class="dm-box-content" id="output-df-content">
+                            <!-- 動態產生 -->
+                        </div>
+                    </div>
+
+                    <div class="dm-box">
+                        <div class="dm-box-header flex-header">
+                            <span>Add/Delete DF</span>
+                            <span class="type-radio">
+                                Type
+                                <label>
+                                    <input
+                                        type="radio"
+                                        name="addDfType"
+                                        value="idf"
+                                    />
+                                    IDF
+                                </label>
+                                <label>
+                                    <input
+                                        type="radio"
+                                        name="addDfType"
+                                        value="odf"
+                                        checked
+                                    />
+                                    ODF
+                                </label>
+                            </span>
+                        </div>
+                        <div class="dm-box-content" id="add-df-container">
+                            <!-- 動態產生 -->
+                        </div>
+                    </div>
+
+                    <div class="actions" style="margin-top: auto">
+                        <button class="action-btn">Save</button>
+                        <button class="action-btn">Delete</button>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <script>
+            // ==========================================
+            // 資料設定區塊 (Data Configurations)
+            // ==========================================
+
+            const envData = [
+                { value: "Raspberry Pi", text: "1 &nbsp; Raspberry Pi 4" },
+                { value: "Jetson Nano", text: "2 &nbsp; Jetson Nano" },
+                { value: "General Linux", text: "3 &nbsp; General Linux" },
+            ];
+
+            const dfInstanceData = [
+                { value: "Add new", text: "&nbsp &nbsp&nbsp; Add new" },
+                { value: "Aosong DHT11", text: "1 &nbsp; Aosong DHT11" },
+                {
+                    value: "Grove Light Sensor v1.2",
+                    text: "2 &nbsp; Grove Light Sensor v1.2",
+                },
+                { value: "JQC-3FF-S-Z", text: "3 &nbsp; JQC-3FF-S-Z" },
+                {
+                    value: "MAX98357A I2S Amp",
+                    text: "4 &nbsp; MAX98357A I2S Amp",
+                },
+                { value: "Module 3", text: "5 &nbsp; Module 3" },
+                {
+                    value: "VIVOTEK SD9366-EHL",
+                    text: "6 &nbsp; VIVOTEK SD9366-EHL",
+                },
+                {
+                    value: "LINE API Push Message",
+                    text: "7 &nbsp; LINE API Push Message",
+                },
+                { value: "Module2 sensor", text: "8 &nbsp; Module2 sensor" },
+            ];
+
+            // 將資料改為可變的狀態陣列，用來記錄目前選中的功能
+            let selectedIdf = [];
+            let selectedOdf = [];
+
+            const addDeleteDfData = {
+                idf: ["Temperature", "Light", "CO2"],
+                odf: [
+                    "FAN",
+                    "Light",
+                    "7-ChannelRelayState",
+                    "State",
+                    "PTZ",
+                    "PushMessage",
+                    "RecordMode",
+                    "Volume",
+                    "PushMessage",
+                ],
+            };
+
+            // 渲染 Execution Environment
+            const envSelect = document.getElementById("env-select");
+            envData.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.value;
+                option.innerHTML = item.text;
+                envSelect.appendChild(option);
+            });
+
+            // 渲染 DF Instance
+            const dfInstanceSelect =
+                document.getElementById("df-instance-select");
+            dfInstanceData.forEach((item) => {
+                const option = document.createElement("option");
+                option.value = item.value;
+                option.innerHTML = item.text;
+                dfInstanceSelect.appendChild(option);
+            });
+
+            // ==========================================
+            // 核心連動邏輯
+            // ==========================================
+
+            // 更新所有與 DF 相關的顯示畫面
+            function updateDisplay() {
+                // 1. 更新 Input Device Features
+                const inputDfContent =
+                    document.getElementById("input-df-content");
+                inputDfContent.innerHTML = "";
+                selectedIdf.forEach((item) => {
+                    const div = document.createElement("div");
+                    div.textContent = item;
+                    inputDfContent.appendChild(div);
+                });
+
+                // 2. 更新 Output Device Features
+                const outputDfContent =
+                    document.getElementById("output-df-content");
+                outputDfContent.innerHTML = "";
+                selectedOdf.forEach((item) => {
+                    const div = document.createElement("div");
+                    div.textContent = item;
+                    outputDfContent.appendChild(div);
+                });
+
+                // 3. 更新左側 DF Name 選單 (合併 IDF 與 ODF)
+                const dfNameSelect = document.getElementById("df-name-select");
+                dfNameSelect.innerHTML = "";
+                const combinedDf = [...selectedIdf, ...selectedOdf];
+                combinedDf.forEach((item) => {
+                    const option = document.createElement("option");
+                    option.value = item;
+                    option.textContent = item;
+                    dfNameSelect.appendChild(option);
+                });
+            }
+
+            // 渲染 Add/Delete DF (切換 IDF / ODF)
+            const addDfContainer = document.getElementById("add-df-container");
+            const addDfRadios = document.getElementsByName("addDfType");
+
+            function renderAddDfList(type) {
+                addDfContainer.innerHTML = "";
+                const items = addDeleteDfData[type] || [];
+                const currentSelectedList =
+                    type === "idf" ? selectedIdf : selectedOdf;
+
+                items.forEach((item) => {
+                    const label = document.createElement("label");
+                    label.className = "checkbox-item";
+
+                    const checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.value = item;
+
+                    // 若在選中清單內，則預設打勾
+                    if (currentSelectedList.includes(item)) {
+                        checkbox.checked = true;
+                    }
+
+                    // 監聽勾選狀態改變
+                    checkbox.addEventListener("change", (e) => {
+                        if (e.target.checked) {
+                            if (!currentSelectedList.includes(item)) {
+                                currentSelectedList.push(item);
+                            }
+                        } else {
+                            const index = currentSelectedList.indexOf(item);
+                            if (index > -1) {
+                                currentSelectedList.splice(index, 1);
+                            }
+                        }
+                        // 狀態變更後觸發畫面更新
+                        updateDisplay();
+                    });
+
+                    label.appendChild(checkbox);
+                    label.appendChild(document.createTextNode(" " + item));
+                    addDfContainer.appendChild(label);
+                });
+            }
+
+            addDfRadios.forEach((radio) => {
+                radio.addEventListener("change", (e) => {
+                    if (e.target.checked) {
+                        renderAddDfList(e.target.value);
+                    }
+                });
+            });
+
+            // 初始化畫面顯示
+            updateDisplay();
+            // 預設渲染 ODF 的 Checkbox
+            renderAddDfList("odf");
+
+            // ==========================================
+            // 表格列數動態產生邏輯
+            // ==========================================
+
+            const inputElement = document.getElementById("paramCountInput");
+            const tbodyElement = document.getElementById("paramsTbody");
+
+            function createRowHTML() {
+                return `
+          <tr>
+            <td>
+              <select class="select-input">
+                <option value="float">float</option>
+                <option value="int" selected>int</option>
+                <option value="string">string</option>
+                <option value="json">json</option>
+                <option value="bool">bool</option>
+              </select>
+            </td>
+            <td><input type="number" value="0" class="table-input" /></td>
+            <td><input type="number" value="100" step="0.1" class="table-input" /></td>
+            <td>
+              <select class="select-input">
+                <option value="none" selected>none</option>
+                <option value="mS/cm">mS/cm</option>
+                <option value="%">%</option>
+                <option value="°C">°C</option>
+                <option value="hPa">hPa</option>
+                <option value="ppm">ppm</option>
+                <option value="degree">degree</option>
+                <option value="ratio">ratio</option>
+              </select>
+            </td>
+          </tr>
+        `;
+            }
+
+            function updateTableRows() {
+                const targetCount = Math.max(
+                    1,
+                    parseInt(inputElement.value, 10) || 1,
+                );
+                const currentCount = tbodyElement.children.length;
+
+                if (targetCount > currentCount) {
+                    const diff = targetCount - currentCount;
+                    for (let i = 0; i < diff; i++) {
+                        const template = document.createElement("template");
+                        template.innerHTML = createRowHTML().trim();
+                        tbodyElement.appendChild(template.content.firstChild);
+                    }
+                } else if (targetCount < currentCount) {
+                    const diff = currentCount - targetCount;
+                    for (let i = 0; i < diff; i++) {
+                        if (tbodyElement.lastElementChild) {
+                            tbodyElement.removeChild(
+                                tbodyElement.lastElementChild,
+                            );
+                        }
+                    }
+                }
+            }
+
+            inputElement.addEventListener("input", updateTableRows);
+            updateTableRows();
+
+            // ==========================================
+            // Behavior Description 字數統計邏輯
+            // ==========================================
+            const descriptionInput = document.getElementById("odf-description");
+            const charCountDisplay =
+                document.getElementById("char-count-display");
+
+            if (descriptionInput && charCountDisplay) {
+                descriptionInput.addEventListener("input", function () {
+                    const text = this.value;
+                    const regex = /[\u4e00-\u9fa5]|[^\s\u4e00-\u9fa5]+/g;
+                    const matches = text.match(regex);
+
+                    const currentLength = matches ? matches.length : 0;
+                    const maxWords =
+                        this.getAttribute("data-max-words") || "50";
+
+                    charCountDisplay.textContent = `${currentLength}/${maxWords}`;
+
+                    if (currentLength > parseInt(maxWords, 10)) {
+                        charCountDisplay.style.color = "red";
+                    } else {
+                        charCountDisplay.style.color = "#9ca3af";
+                    }
+                });
+            }
+        </script>
+    </body>
+</html>

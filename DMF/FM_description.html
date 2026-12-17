@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Description Error Modal</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+            /* 自定義滾動條樣式，套用於 textarea 與滾動區塊 */
+            .custom-scrollbar::-webkit-scrollbar,
+            textarea::-webkit-scrollbar {
+                width: 8px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-track,
+            textarea::-webkit-scrollbar-track {
+                background: #f1f1f1;
+                border-radius: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb,
+            textarea::-webkit-scrollbar-thumb {
+                background: #c1c1c1;
+                border-radius: 4px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+            textarea::-webkit-scrollbar-thumb:hover {
+                background: #a8a8a8;
+            }
+        </style>
+    </head>
+    <body
+        class="bg-gray-200 h-screen w-screen flex items-center justify-center m-0 font-sans"
+    >
+        <div
+            class="bg-white border-2 border-black rounded shadow-[4px_4px_10px_rgba(0,0,0,0.1)] w-[550px] p-6 flex flex-col gap-4"
+        >
+            <div>
+                <h2 class="text-red-600 font-bold text-xl mb-3">
+                    Invalid Description
+                </h2>
+
+                <!-- 加上 max-h-40 與 overflow-y-auto 產生滾動條 -->
+                <div
+                    id="error-message-container"
+                    class="max-h-40 overflow-y-auto custom-scrollbar pr-2 text-sm text-gray-800 leading-relaxed"
+                >
+                    <!-- 內容將由 JavaScript 動態解析 Markdown 後注入 -->
+                </div>
+
+                <div class="mt-4">
+                    <h3 class="text-base font-bold text-gray-800 mb-1">
+                        Suggested Fixes
+                    </h3>
+                    <p class="text-xs text-gray-500 mb-3">
+                        Apply the following suggestion to revise your
+                        descriptions:
+                    </p>
+
+                    <!-- 重新排版的藍色建議區塊：區塊化文字展示 + 底部分隔線與右下角 Apply 按鈕 -->
+                    <div
+                        class="p-3.5 border rounded bg-blue-50/70 border-blue-200 flex flex-col gap-2.5"
+                    >
+                        <div class="text-sm text-gray-800 leading-snug">
+                            <span class="font-bold text-gray-900"
+                                >Parameter description:</span
+                            >
+                            <span id="suggested-param" class="ml-1"
+                                >a list of float numbers</span
+                            >
+                        </div>
+                        <div class="text-sm text-gray-800 leading-snug">
+                            <span class="font-bold text-gray-900"
+                                >Behavior description:</span
+                            >
+                            <span id="suggested-behavior" class="ml-1"
+                                >Calculate the mean of the list, then compute
+                                the average of the absolute differences between
+                                each element and the mean to determine the Mean
+                                Absolute Deviation.</span
+                            >
+                        </div>
+                        <div
+                            class="flex justify-end pt-2 border-t border-blue-200/60"
+                        >
+                            <button
+                                id="apply-fix-btn"
+                                type="button"
+                                class="px-3.5 py-1 border border-blue-400 bg-white hover:bg-blue-600 hover:text-white hover:border-blue-600 text-blue-700 font-medium rounded text-xs transition-colors shadow-sm cursor-pointer"
+                            >
+                                Apply
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部兩個輸入框：標籤字體放大至 text-sm -->
+            <div class="mt-1 mb-2 flex flex-col gap-3">
+                <!-- Parameter description 輸入框 -->
+                <div>
+                    <label class="block text-sm font-bold text-gray-800 mb-1.5">
+                        Parameter description:
+                    </label>
+                    <div class="relative w-full">
+                        <textarea
+                            id="retry-param"
+                            class="w-full h-16 p-3 pb-7 border border-gray-400 rounded bg-gray-50 text-sm placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-y custom-scrollbar"
+                            placeholder="Please revise a suitable parameter description..."
+                            data-max-words="50"
+                        ></textarea>
+                        <span
+                            id="param-char-count"
+                            class="absolute bottom-2 right-2 text-xs text-gray-400 font-mono"
+                            >0/50</span
+                        >
+                    </div>
+                </div>
+
+                <!-- Behavior description 輸入框 -->
+                <div>
+                    <label class="block text-sm font-bold text-gray-800 mb-1.5">
+                        Behavior description:
+                    </label>
+                    <div class="relative w-full">
+                        <textarea
+                            id="retry-behavior"
+                            class="w-full h-20 p-3 pb-7 border border-gray-400 rounded bg-gray-50 text-sm placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-y custom-scrollbar"
+                            placeholder="Please revise a suitable behavior description..."
+                            data-max-words="100"
+                        ></textarea>
+                        <span
+                            id="behavior-char-count"
+                            class="absolute bottom-2 right-2 text-xs text-gray-400 font-mono"
+                            >0/100</span
+                        >
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 mt-auto">
+                <button
+                    class="px-5 py-1.5 border border-gray-400 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded text-sm transition-colors cursor-pointer"
+                >
+                    Save
+                </button>
+                <button
+                    class="px-5 py-1.5 border border-gray-400 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded text-sm transition-colors cursor-pointer"
+                >
+                    Cancel
+                </button>
+            </div>
+        </div>
+
+        <script>
+            /**
+             * 自定義的輕量級 Markdown 解析器
+             * 支援：換行 (\n)、超連結 [text](url)、以及星號標註粗體 *text*
+             */
+            function parseMarkdownLite(text) {
+                let parsed = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+                parsed = parsed.replace(
+                    /\[([^\]]+)\]\(([^)]+)\)/g,
+                    '<a href="$2" target="_blank" class="text-blue-600 hover:text-blue-800 underline font-medium">$1</a>',
+                );
+
+                parsed = parsed.replace(
+                    /\*\*([^*]+)\*\*/g,
+                    '<strong class="font-bold text-black">$1</strong>',
+                );
+                parsed = parsed.replace(
+                    /\*([^*]+)\*/g,
+                    '<strong class="font-bold text-black">$1</strong>',
+                );
+
+                parsed = parsed.replace(/\n/g, "<br>");
+
+                return parsed;
+            }
+
+            const markdownErrorMessage = `The parameter description specifies a single string, but the behavior description describes mathematical operations (mean and absolute deviation) that require a list of numbers. The inputs contradict each other.`;
+
+            const container = document.getElementById(
+                "error-message-container",
+            );
+            if (container) {
+                container.innerHTML = parseMarkdownLite(markdownErrorMessage);
+            }
+
+            // 綁定字數統計邏輯 (中文算1，英文單字算1)
+            function setupWordCounter(textareaId, counterId) {
+                const textarea = document.getElementById(textareaId);
+                const counter = document.getElementById(counterId);
+
+                if (textarea && counter) {
+                    textarea.addEventListener("input", function () {
+                        const text = this.value;
+                        const regex = /[\u4e00-\u9fa5]|[^\s\u4e00-\u9fa5]+/g;
+                        const matches = text.match(regex);
+
+                        const currentLength = matches ? matches.length : 0;
+                        const maxWords =
+                            this.getAttribute("data-max-words") || "100";
+
+                        counter.textContent = `${currentLength}/${maxWords}`;
+
+                        if (currentLength > parseInt(maxWords, 10)) {
+                            counter.classList.remove("text-gray-400");
+                            counter.classList.add("text-red-500");
+                        } else {
+                            counter.classList.add("text-gray-400");
+                            counter.classList.remove("text-red-500");
+                        }
+                    });
+                }
+            }
+
+            setupWordCounter("retry-param", "param-char-count");
+            setupWordCounter("retry-behavior", "behavior-char-count");
+
+            // 點擊 Apply 按鈕自動填入建議內容並觸發字數計算
+            const applyBtn = document.getElementById("apply-fix-btn");
+            const paramInput = document.getElementById("retry-param");
+            const behaviorInput = document.getElementById("retry-behavior");
+
+            if (applyBtn && paramInput && behaviorInput) {
+                applyBtn.addEventListener("click", function () {
+                    const suggestedParam = document
+                        .getElementById("suggested-param")
+                        .textContent.trim();
+                    const suggestedBehavior = document
+                        .getElementById("suggested-behavior")
+                        .textContent.trim();
+
+                    paramInput.value = suggestedParam;
+                    behaviorInput.value = suggestedBehavior;
+
+                    paramInput.dispatchEvent(
+                        new Event("input", { bubbles: true }),
+                    );
+                    behaviorInput.dispatchEvent(
+                        new Event("input", { bubbles: true }),
+                    );
+                });
+            }
+        </script>
+    </body>
+</html>

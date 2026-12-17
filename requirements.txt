@@ -1,6 +1,0 @@
-requests
-tiktoken
-python-dotenv
-openai
-transformers
-torch

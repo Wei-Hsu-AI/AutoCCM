@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Upload Popup</title>
+        <style>
+            body {
+                margin: 0;
+                padding: 0;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                height: 100vh;
+                background-color: #e0e0e0;
+                font-family: Arial, sans-serif;
+            }
+
+            .popup-box {
+                background-color: #fff;
+                border: 2px solid #000;
+                padding: 20px;
+                width: 450px;
+                box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.2);
+                display: flex;
+                flex-direction: column;
+                gap: 15px;
+                border-radius: 4px;
+            }
+
+            .popup-title {
+                font-size: 16px;
+                font-weight: bold;
+                margin: 0;
+                color: #d93025;
+            }
+
+            .popup-text {
+                font-size: 14px;
+                line-height: 1.5;
+                margin: 0;
+                color: #000;
+            }
+
+            /* 拖曳與上傳區塊 */
+            .upload-area {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                border: 2px dashed #999;
+                padding: 20px;
+                background-color: #f9f9f9;
+                cursor: pointer;
+                min-height: 120px;
+                box-sizing: border-box;
+            }
+
+            .upload-area.dragover {
+                border-color: #3b9ed8;
+                background-color: #eaf5fc;
+            }
+
+            .hidden-input {
+                display: none;
+            }
+
+            /* 預設的 UI (按鈕與文字) */
+            .default-ui {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+            }
+
+            .btn-style {
+                padding: 5px 15px;
+                border: 1px solid #999;
+                background-color: #f0f0f0;
+                font-size: 14px;
+                color: #000;
+                text-align: center;
+            }
+
+            .btn-style:active {
+                background-color: #d3d3d3;
+            }
+
+            .drag-text {
+                font-size: 12px;
+                color: #555;
+                text-align: center;
+            }
+
+            /* 檔案預覽 UI */
+            .file-display-ui {
+                display: none;
+                flex-wrap: wrap;
+                gap: 15px;
+                justify-content: center;
+                width: 100%;
+                max-height: 200px;
+                overflow-y: auto;
+            }
+
+            .file-icon {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                width: 80px;
+                gap: 8px;
+            }
+
+            /* 模擬大圖示外觀 */
+            .icon-box {
+                width: 60px;
+                height: 80px;
+                background-color: #fff;
+                border: 2px solid #555;
+                border-radius: 4px;
+                position: relative;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                font-weight: bold;
+                font-size: 18px;
+                color: #3b9ed8;
+                box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.1);
+            }
+
+            /* 模擬檔案右上角的折角 */
+            .icon-box::before {
+                content: "";
+                position: absolute;
+                top: -2px;
+                right: -2px;
+                width: 0;
+                height: 0;
+                border-left: 15px solid transparent;
+                border-top: 15px solid #f9f9f9;
+            }
+            .icon-box::after {
+                content: "";
+                position: absolute;
+                top: -2px;
+                right: -2px;
+                width: 0;
+                height: 0;
+                border-bottom: 15px solid #555;
+                border-right: 15px solid transparent;
+            }
+
+            .file-name-label {
+                font-size: 12px;
+                color: #333;
+                text-align: center;
+                width: 100%;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            /* 底部操作按鈕 */
+            .popup-actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+                margin-top: 5px;
+            }
+
+            .action-btn {
+                padding: 5px 15px;
+                border: 1px solid #999;
+                background-color: #f0f0f0;
+                cursor: pointer;
+                font-size: 14px;
+                color: #000;
+            }
+
+            .action-btn:active {
+                background-color: #d3d3d3;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="popup-box">
+            <h3 class="popup-title">Device Specification Not Found</h3>
+            <p class="popup-text">
+                AI cannot automatically retrieve the detailed specifications for
+                this device. Please manually upload the datasheet (PDF) or
+                related example code (Python) for system parsing.
+            </p>
+
+            <label for="file-upload" class="upload-area" id="upload-zone">
+                <input
+                    type="file"
+                    id="file-upload"
+                    class="hidden-input"
+                    accept=".pdf, .py"
+                    multiple
+                    onchange="handleFiles(this)"
+                />
+
+                <div id="default-ui" class="default-ui">
+                    <span class="btn-style">Choose Files</span>
+                    <span class="drag-text">or drag and drop files here</span>
+                </div>
+
+                <div id="file-display-ui" class="file-display-ui"></div>
+            </label>
+
+            <div class="popup-actions">
+                <button class="action-btn">Upload</button>
+                <button class="action-btn">Cancel</button>
+            </div>
+        </div>
+
+        <script>
+            const uploadZone = document.getElementById("upload-zone");
+            const fileInput = document.getElementById("file-upload");
+            const defaultUi = document.getElementById("default-ui");
+            const displayUi = document.getElementById("file-display-ui");
+
+            // 處理檔案選擇與畫面更新
+            function handleFiles(input) {
+                if (input.files && input.files.length > 0) {
+                    defaultUi.style.display = "none";
+                    displayUi.style.display = "flex";
+                    displayUi.innerHTML = ""; // 清空舊的預覽
+
+                    Array.from(input.files).forEach((file) => {
+                        // 取出副檔名作為圖示文字 (例如 PDF, PY)
+                        const extParts = file.name.split(".");
+                        let ext =
+                            extParts.length > 1
+                                ? extParts.pop().toUpperCase()
+                                : "FILE";
+                        if (ext.length > 4) ext = ext.substring(0, 4);
+
+                        const fileIcon = document.createElement("div");
+                        fileIcon.className = "file-icon";
+
+                        const iconBox = document.createElement("div");
+                        iconBox.className = "icon-box";
+                        iconBox.innerText = ext;
+
+                        const fileName = document.createElement("span");
+                        fileName.className = "file-name-label";
+                        fileName.innerText = file.name;
+                        fileName.title = file.name; // 滑鼠懸浮顯示完整名稱
+
+                        fileIcon.appendChild(iconBox);
+                        fileIcon.appendChild(fileName);
+                        displayUi.appendChild(fileIcon);
+                    });
+                } else {
+                    resetUploadUI();
+                }
+            }
+
+            function resetUploadUI() {
+                fileInput.value = "";
+                defaultUi.style.display = "flex";
+                displayUi.style.display = "none";
+                displayUi.innerHTML = "";
+            }
+
+            // Drag and Drop 事件處理
+            uploadZone.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                uploadZone.classList.add("dragover");
+            });
+
+            uploadZone.addEventListener("dragleave", (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove("dragover");
+            });
+
+            uploadZone.addEventListener("drop", (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove("dragover");
+
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    fileInput.files = e.dataTransfer.files;
+                    handleFiles(fileInput);
+                }
+            });
+        </script>
+    </body>
+</html>

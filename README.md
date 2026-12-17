@@ -1,131 +1,205 @@
-## 安裝與設定
+# IoTtalk Code Generation Subsystem
 
-### 1. 安裝依賴套件
+本專案為 **IoTtalk 系統的後端程式碼生成子系統**（目前專注於核心 Service 層），透過大型語言模型（LLM）自動化完成以下兩大流程：
 
-使用 `requirements.txt` 安裝。
+1. **Device Feature（IDF / ODF）**：搜尋硬體規格或範例程式碼網址 → 生成可執行的 Python 函式與相依套件資訊 → 依據執行錯誤進行多輪自動修正。
+2. **Join Function（JF）**：依據輸入輸出規格生成資料處理函式 → 於隔離子程序沙盒中自動執行邏輯測試 → 依據 `runtime_error` 或 `misleading_behavior` 進行針對性修正。
 
-### 2. 環境變數設定 (.env)
+---
 
-在專案根目錄建立 `.env` 檔案，並填入你的 API Key 與模型端點：
+## 目錄結構與模組說明
 
-```ini
-# Llama / Ollama 設定
-OLLAMA_URL=http://localhost:11434/api/generate
-OLLAMA_API_KEY=your_ollama_key
-
-# Qwen 設定
-QWEN_URL=[https://dashscope.aliyuncs.com/compatible-mode/v1](https://dashscope.aliyuncs.com/compatible-mode/v1)
-QWEN_API_KEY=your_qwen_key
-
-# GPT 設定
-GPT_API_KEY=your_openai_key
-```
-
-## join function 生成與自動修復流程
-
-以下範例展示了 join function 的核心工作流：**生成程式碼** -> **偵測錯誤** -> **針對錯誤類型進行修復**。
-
-```python
-from AutoCCM import AutoCCM, CodeDefect
-
-def main():
-    agent = AutoCCM(model="llama")
-
-    task_prompt = "[Insert Your Task Prompt Here]"
-    test_code = "[Insert Your Test Code Here]"
-
-    messages = [{"role": "user", "content": task_prompt}]
-
-    print("--- Initial Generation ---")
-    gen_result = agent.generate_code(messages)
-
-    max_retries = 3
-
-    for attempt in range(1, max_retries + 1):
-        print(f"--- Round {attempt} ---")
-
-        error = None
-        is_correct = False
-
-        if not gen_result.is_success:
-            print(f"Generation Failed (Syntax Error): {gen_result.error.defect_type}")
-            error = gen_result.error
-        else:
-            print(f"Generated Code Length: {len(gen_result.func_code)}")
-
-            is_correct, error = agent.test_jf_code(
-                code_str=gen_result.func_code,
-                test_str=test_code,
-                timeout_sec=5
-            )
-
-        if is_correct:
-            print("Test Passed! Code is correct.")
-            break
-
-        print(f"Validation Failed. Type: {error.defect_type}")
-
-        repair_instruction = ""
-        if error.defect_type == "runtime_error":
-            repair_instruction = f"[Insert Your Runtime Error Prompt Here]:\n{error.description}"
-
-        elif error.defect_type == "misleading_behavior":
-            repair_instruction = f"[Insert Your Logic/Assertion Error Prompt Here]:\n{error.description}"
-
-        elif error.defect_type == "syntax_error":
-            repair_instruction = f"[Insert Your Syntax Error Prompt Here]:\n{error.description}"
-
-        messages.append({"role": "assistant", "content": gen_result.raw_output})
-        messages.append({"role": "user", "content": repair_instruction})
-
-        print("Attempting Repair...")
-        gen_result = agent.generate_code(messages)
-        current_code = gen_result.func_code
-
-    else:
-        print("Max retries reached. Repair failed.")
-
-if __name__ == "__main__":
-    main()
+```text
+.
+├── config.py          # 集中管理資料路徑、檔名常數、環境變數與沙盒測試設定
+├── models.py          # 資料模型定義（IDFData, ODFData, Param, JFData, LLMResponse, LLMAction）
+├── llm_client.py      # LLM 抽象基底類別 (BaseLLMClient)、OpenAIClient 實作與工廠函式
+├── prompts.py         # 各階段 Prompt 樣板與結構化輸出 JSON Schema
+├── prompt_builder.py  # 純函式 Prompt 與多輪修正對話 (messages) 組裝器
+├── parsers.py         # LLM 輸出解析、URL 萃取與 Python AST 語法驗證／清理
+├── storage.py         # 檔案持久化、快取讀寫與 history.json 歷程管理
+├── executor.py        # Join Function 隔離子程序沙盒測試執行器（含全域鎖與逾時控制）
+├── services.py        # 核心業務流程編排與 LLM Client 依賴注入入口
+└── utils.py           # 通用 JSON / 文字檔案讀寫與感測器資料載入工具
 ```
 
 ---
 
-### `AutoCCM`
+## 環境需求與安裝
 
-- `__init__(model: str)`: 初始化 Agent。支援 `"llama"`, `"llama_8b"`, `"qwen"`, `"gpt"`。
-- `generate_code(messages: list) -> GenerationResult`:
-    - 輸入標準 Chat 格式的 list。
-    - 回傳包含原始輸出、提取後的程式碼、Token 統計的結果物件。
+- **Python**：建議 3.10 以上（使用 `X | Y` 型別註記）
+- **必要套件**：
+    ```bash
+    pip install openai
+    ```
 
-### `GenerationResult` (Dataclass)
+### 環境變數設定
 
-- `raw_output`: LLM 的完整回應字串。
-- `func_code`: 經過 AST 解析與提取的純 Python 函式程式碼。
-- `input_tokens` / `output_tokens`: Token 使用量。
+| 環境變數                     | 必填 | 預設值                                   | 說明                                          |
+| :--------------------------- | :--: | :--------------------------------------- | :-------------------------------------------- |
+| `OPENAI_API_KEY`             |  是  | -                                        | OpenAI API 金鑰（使用 `OpenAIClient` 時必填） |
+| `OPENAI_MODEL`               |  否  | `gpt-5.1`                                | 預設使用的 OpenAI 模型名稱                    |
+| `IOTTALK_SUBSYSTEM_DATA_DIR` |  否  | `data`                                   | 所有搜尋、生成與修正紀錄的根目錄              |
+| `JF_LOCK_DIR`                |  否  | `<tempdir>/auto_ccm_global_lock.lockdir` | Join Function 沙盒測試的全域互斥鎖目錄        |
 
-### `CodeDefect` (Dataclass)
+---
 
-- `defect_type`:
-    - `"syntax_error"`: Python 語法錯誤，無法解析。
-    - `"runtime_error"`: 執行期間崩潰 (Exception) 或超時 (Timeout)。
-    - `"misleading_behavior"`: 程式碼可執行，但結果錯誤 (Assertion Error)。
-- `description`: 完整的錯誤 Traceback 或 Assertion 訊息。
+## 資料與紀錄檔案架構
 
-### `test_code` 格式說明
+所有持久化檔案皆由 `config.py` 與 `storage.py` 統一管理，預設存放於 `data/` 目錄下：
 
-`test_code` 字串必須是一個獨立的可執行驗證腳本。AutoCCM 在執行測試時，會將這段程式碼與 LLM 生成的目標函式合併執行。
+```text
+data/
+├── search/                               # 依 df_instance 分類（支援快取）
+│   └── <df_instance>/
+│       ├── code_search.json              # Code Search 結果
+│       ├── spec_search.json              # Spec Search 結果（Code Search 無結果時產生）
+│       └── search_error.txt              # 搜尋階段發生錯誤時記錄
+│
+├── gen/                                  # 依 df_name 分類（支援快取；fix 成功會覆蓋最新檔）
+│   └── <df_name>/
+│       ├── code.py                       # 最新版可執行程式碼
+│       ├── gen.json                      # 最新版 LLM 生成原始回應
+│       ├── parser.json                   # 最新版結構化解析結果（套件、缺漏連線資訊、摘要）
+│       ├── history.json                  # 完整 gen + fix 多輪歷程（供 fix 組裝對話）
+│       ├── generation_error.txt          # 生成失敗時記錄
+│       └── fix_error.txt                 # 修正失敗時記錄
+│
+└── jf/                                   # 依 jf_name 分類（無快取；fix 成功會覆蓋最新檔）
+    └── <jf_name>/
+        ├── code.py                       # 最新版 Join Function 程式碼
+        ├── gen.json                      # 最新版 LLM 生成原始回應
+        ├── history.json                  # 完整 gen + fix 多輪歷程（含 error_type 與 error_msg）
+        ├── test_result.json              # 最近一次 test_join_function 的測試結果
+        ├── generation_error.txt          # 生成失敗時記錄
+        └── fix_error.txt                 # 修正失敗時記錄
+```
 
-**格式要求：**
+---
 
-1.  **入口點 (Entry Point)**：必須定義一個名為 `check(candidate)` 的函式。
-2.  **驗證邏輯**：在 `check` 函式內部，呼叫 `candidate` 並驗證其回傳值。
-3.  **斷言 (Assertions)**：使用 `assert` 語句來定義正確行為。
+## 快速開始與使用範例
 
-**範例：**
+### 1. 初始化並注入 LLM Client
+
+系統採用依賴注入設計，未來 Server 啟動時只需初始化並注入一次模型實例：
 
 ```python
-def check(candidate):
-    assert candidate([1, 2, 3]) == 6, "Failed on [1, 2, 3]"
-        assert candidate([]) == 0, "Failed on empty list"
+from llm_client import create_llm_client
+from services import init_llm_client
+
+llm_client = create_llm_client(provider="openai", model="gpt-5.1")
+init_llm_client(llm_client)
 ```
+
+> 若單次呼叫需要臨時切換模型或撰寫單元測試，所有 service 函式皆支援傳入 `llm_client=...` 覆寫全域實例。
+
+---
+
+### 2. Device Feature 流程（Search → Generate → Fix）
+
+```python
+from models import IDFData, Param
+from services import (
+    fix_device_code,
+    generate_device_code,
+    search_device_urls,
+)
+
+# 建立裝置特徵資料（ODF 則使用 ODFData 並提供 description）
+sensor_data = IDFData(
+    df_instance="TempSensor-01",
+    df_name="Get_Temperature",
+    env="Python 3.11, requests",
+    params=[
+        Param(data_type="float", range="[0, 100]", unit="C"),
+    ],
+)
+
+# 1. 搜尋參考網址（use_cache=True 優先讀快取；False 則重搜並覆蓋快取）
+search_res = search_device_urls(sensor_data, use_cache=True)
+urls_str = str(search_res["url_list"])
+
+# 2. 生成裝置程式碼（未提供 spec_file 時自動啟用網路搜尋；提供時改用檔案搜尋）
+gen_res = generate_device_code(
+    data=sensor_data,
+    urls=urls_str,
+    spec_file=None,
+    use_cache=False,
+)
+
+# 3. 若外部執行生成的程式碼發生錯誤，傳入錯誤訊息進行修正
+if gen_res["success"]:
+    fix_res = fix_device_code(
+        data=sensor_data,
+        error_msg="KeyError: 'temperature'",
+    )
+    print(f"Fix 次數: {fix_res['fix_count']}, 成功: {fix_res['success']}")
+```
+
+---
+
+### 3. Join Function 流程（Generate → Test → Fix）
+
+```python
+from models import JFData
+from services import (
+    fix_join_function,
+    generate_join_function,
+    test_join_function,
+)
+
+jf_data = JFData(
+    jf_name="Avg_Calculator",
+    parameter_description="a (float), b (float)",
+    behavior_description="Return the average of a and b rounded to 2 decimal places.",
+    input=(10, 20),
+    expected_return=15.0,
+)
+
+# 1. 生成 Join Function
+gen_res = generate_join_function(jf_data)
+
+# 2. 依 JFData 的 input 與 expected_return 自動組裝測試並於沙盒執行
+test_res = test_join_function(jf_data)
+
+# 3. 若測試失敗，自動讀取 test_result.json 判斷錯誤類型並修正：
+#    - runtime_error       -> 使用 P_M_Template
+#    - misleading_behavior -> 使用 P_M_Template_misleading_behavior
+if not test_res["success"]:
+    fix_res = fix_join_function(jf_data)
+    if fix_res["success"]:
+        retest_res = test_join_function(jf_data)
+        print("重測結果:", retest_res)
+```
+
+---
+
+## 擴充其他 LLM 模型
+
+若未來要新增 OpenAI 以外的模型（例如 Gemini、Claude 或地端模型），只需完成以下兩步驟：
+
+1. 在 `llm_client.py` 中繼承 `BaseLLMClient`，實作 `generate()` 方法並回傳統一的 `LLMResponse` 物件：
+
+```python
+from llm_client import BaseLLMClient
+from models import LLMResponse
+
+
+class CustomLLMClient(BaseLLMClient):
+    def generate(
+        self,
+        messages: list[dict],
+        spec_file: str | None = None,
+        json_schema: dict | None = None,
+    ) -> LLMResponse:
+        # 實作對應 API 呼叫邏輯
+        return LLMResponse(
+            prompt=self._extract_last_user_prompt(messages),
+            output="...",
+            actions=[],
+            generation_time_seconds=0,
+            usage={},
+        )
+```
+
+2. 在 `create_llm_client()` 工廠函式中註冊新的 `provider` 名稱，即可於 Server 初始化時無痛切換。
